@@ -6,4 +6,4 @@ More about Fluxly:
 
 Articles:
 
-- [Stop Using Semi-Trucks to Deliver Pizza in Data Pipelines](https://medium.com/@Shahar_Band/the-orchestration-tax-why-we-built-fluxly-c7796f49cd48)
+- [Fluxly: Lightweight Workflow Orchestration](https://medium.com/@Shahar_Band/the-orchestration-tax-why-we-built-fluxly-c7796f49cd48)

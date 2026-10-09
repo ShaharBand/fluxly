@@ -6,6 +6,7 @@
 
 
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10+-blue.svg)
+[![PyPI](https://img.shields.io/pypi/v/fluxly.svg)](https://pypi.org/project/fluxly/)
 
 Fluxly — Lightweight framework for portable, self-contained DAG workflows, decoupled from orchestration.
 
