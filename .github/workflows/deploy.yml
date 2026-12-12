@@ -22,6 +22,10 @@ on:
           - patch
           - minor
           - major
+      retry_tag:
+        description: "Existing release tag to retry on PyPI (e.g. v0.4.0)"
+        required: false
+        type: string
 
 jobs:
   publish-testpypi:
@@ -66,6 +70,7 @@ jobs:
   publish-pypi:
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'pypi'
+    concurrency: publish-pypi
     permissions:
       contents: write
       id-token: write
@@ -93,36 +98,40 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
       
-      - name: Determine next release version
+      - name: Prepare release tag
         id: versioning
-        run: |
-          BUMP_TYPE="${{ github.event.inputs.bump_type || 'patch' }}"
-          LATEST_TAG="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
-          echo "Latest release tag: ${LATEST_TAG:-none}"
-          NEXT_VERSION="$(pixi run python .github/scripts/compute_next_version.py --latest-tag --bump "$BUMP_TYPE")"
-          echo "Next version: $NEXT_VERSION"
-          echo "version=$NEXT_VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Create and push Git tag
-        run: |
-          git tag -a "v${{ steps.versioning.outputs.version }}" -m "Release v${{ steps.versioning.outputs.version }}"
-          git push origin "v${{ steps.versioning.outputs.version }}"
-
-      - name: Create GitHub Release
-        uses: actions/create-release@v1
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: v${{ steps.versioning.outputs.version }}
-          release_name: Fluxly ${{ steps.versioning.outputs.version }}
-          draft: false
-          prerelease: false
-          generate_release_notes: true
+          BUMP_TYPE: ${{ inputs.bump_type }}
+          RETRY_TAG: ${{ inputs.retry_tag }}
+        run: pixi run -e build python .github/scripts/prepare_release.py --bump "$BUMP_TYPE" --retry-tag="$RETRY_TAG"
 
       - name: Build distribution (release)
+        env:
+          RELEASE_TAG: ${{ steps.versioning.outputs.tag }}
         run: |
-          pixi run -e build hatch version "${{ steps.versioning.outputs.version }}"
+          VERSION="$(pixi run -e build hatch version)"
+          if [[ "$VERSION" != "${RELEASE_TAG#v}" ]]; then
+            echo "::error::Hatch resolved $VERSION, expected ${RELEASE_TAG#v} from $RELEASE_TAG"
+            exit 1
+          fi
           pixi run -e build hatch build
+
+      - name: Push new release tag
+        if: inputs.retry_tag == ''
+        env:
+          RELEASE_TAG: ${{ steps.versioning.outputs.tag }}
+        run: git push origin "refs/tags/$RELEASE_TAG"
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: ${{ inputs.retry_tag != '' }}
+
+      - name: Create GitHub Release if missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.versioning.outputs.tag }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --verify-tag --title "Fluxly ${RELEASE_TAG#v}" --generate-notes
+          fi
