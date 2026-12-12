@@ -1,11 +1,11 @@
 # Release checklist
 
-1. Review the [release notes](release-notes.md). For a release, move the pending categories and bullets into a new `## X.Y.Z (YYYY-MM-DD)` section and leave **Latest Changes** empty. Use `Category: Release` with an empty `Note:` in that PR. Confirm CI passes on Python 3.10–3.14 and the docs build. To try the base wheel locally on Python 3.14, run `pixi run -e ci-py314 wheel-smoke`. See [the workflow](.github/workflows/tests.yml) for the minimum FastAPI and diagrams checks.
+1. Review [Latest Changes](release-notes.md#latest-changes). Confirm CI passes on Python 3.10–3.14 and the docs build. To try the base wheel locally on Python 3.14, run `pixi run -e ci-py314 wheel-smoke`. See [the workflow](.github/workflows/tests.yml) for the minimum FastAPI and diagrams checks.
 2. Verify the candidate from [TestPyPI](https://test.pypi.org/project/fluxly/). In a temporary directory, download the exact candidate with `python -m pip download --only-binary=:all: --no-deps --index-url https://test.pypi.org/simple/ "fluxly==VERSION"`, substituting the candidate version. Install that local wheel in a fresh environment with normal PyPI configured for dependencies. Copy [the quickstart](examples/quickstart.py) and [its smoke test](tests/integration/test_quickstart.py) into the temporary directory, install `pytest`, and run `python -m pytest test_quickstart.py`. For diagram verification, install the extra and check that `dot -V` works before asking Fluxly for an image.
-3. Use the existing [deploy workflow](.github/workflows/deploy.yml) with target `pypi` and the intended version bump. Confirm the Git tag, GitHub release, and PyPI wheel all refer to the same version. Use the matching version section from `release-notes.md` for the GitHub release description.
+3. Use the existing [deploy workflow](.github/workflows/deploy.yml) with target `pypi` and the intended version bump. After a successful PyPI upload, CI moves the notes from the published tag into a dated version section. Later notes stay under **Latest Changes**. Confirm the Git tag, GitHub release, PyPI wheel, and new notes section all refer to the same version.
 4. Repeat the smoke test against the exact published version on PyPI. In a separate project, follow [Getting Started](docs/getting-started.md) from `pip install fluxly` through the CLI and HTTP runs.
 
-For other PRs, fill in `Category:` and `Note:` in the PR description. CI checks the format and adds the note to **Latest Changes** after merge. The workflow token needs permission to update `release-notes.md` on `main`; branch rules can block that write.
+For each PR, fill in `Category:` and `Note:` in the description. CI checks the format and adds the note to **Latest Changes** after merge. The workflow token needs permission to update `release-notes.md` on `main`; branch rules can block that write.
 
 ## Adoption pilot
 

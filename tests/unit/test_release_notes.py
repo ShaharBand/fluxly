@@ -2,6 +2,7 @@ import base64
 import json
 import runpy
 import subprocess
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,12 @@ ENTRY = f"Keep log output literal. PR {PR_LINK} by [@dev](https://github.com/dev
 def recorder(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.syspath_prepend(str(SCRIPTS))
     return runpy.run_path(str(SCRIPTS / "record_release_note.py"))
+
+
+@pytest.fixture
+def archive_notes(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    return runpy.run_path(str(SCRIPTS / "archive_release_notes.py"))["archive_notes"]
 
 
 def test_current_notes_match_format() -> None:
@@ -103,6 +110,36 @@ def test_recording_creates_category_if_needed(recorder) -> None:
     assert parse_notes(text)["Latest Changes"] == {("Fixes", ENTRY)}
 
 
+def test_archive_keeps_notes_added_after_the_tag(archive_notes) -> None:
+    docs = "### Docs\n\n* Explain setup.\n"
+    history = "## 0.3.2 (2026-06-19)\n\n### Internal\n\n* Existing history.\n"
+    tagged = HEADER + FIX + "\n" + docs + "\n" + history
+    current = HEADER + FIX + f"* {ENTRY}\n\n" + docs + "\n" + history
+
+    updated = archive_notes(current, tagged, "0.3.3", date(2026, 12, 12))
+
+    assert updated == (
+        HEADER
+        + f"### Fixes\n\n* {ENTRY}\n\n"
+        + VERSION
+        + FIX
+        + "\n"
+        + docs
+        + "\n"
+        + history
+    )
+    assert archive_notes(updated, tagged, "0.3.3", date(2026, 12, 13)) == updated
+
+
+def test_archive_does_not_repeat_notes_already_in_history(archive_notes) -> None:
+    tagged = HEADER + FIX
+    current = HEADER + VERSION + FIX
+
+    updated = archive_notes(current, tagged, "0.3.4", date(2026, 12, 13))
+
+    assert updated == HEADER + "## 0.3.4 (2026-12-13)\n\n" + VERSION + FIX
+
+
 def test_push_finds_only_prs_merged_into_main_by_that_push(
     recorder, monkeypatch
 ) -> None:
@@ -166,7 +203,11 @@ def test_update_retries_against_the_current_file(recorder, monkeypatch) -> None:
     monkeypatch.setenv("GITHUB_REPOSITORY", "ShaharBand/fluxly")
     monkeypatch.setattr(subprocess, "check_output", lambda *_, **_kw: next(responses))
     monkeypatch.setattr(subprocess, "run", put)
-    recorder["update_file"]("main", "Fixes", ENTRY, PR_LINK, 42)
+    recorder["update_file"](
+        "main",
+        "Record pull request #42",
+        lambda text: recorder["add_entry"](text, "Fixes", ENTRY, PR_LINK),
+    )
 
     assert [write["sha"] for write in writes] == ["old-sha", "new-sha"]
     updated = base64.b64decode(writes[-1]["content"]).decode()

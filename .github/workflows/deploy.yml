@@ -120,6 +120,7 @@ jobs:
         run: git push origin "refs/tags/$RELEASE_TAG"
 
       - name: Publish to PyPI
+        id: publish
         uses: pypa/gh-action-pypi-publish@release/v1
 
       - name: Create GitHub Release
@@ -127,3 +128,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.versioning.outputs.tag }}
         run: gh release create "$RELEASE_TAG" --verify-tag --title "Fluxly ${RELEASE_TAG#v}" --generate-notes
+
+      - name: Archive release notes
+        if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.versioning.outputs.tag }}
+        run: pixi run -e build python .github/scripts/archive_release_notes.py "$RELEASE_TAG"
