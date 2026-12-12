@@ -2,6 +2,8 @@
 
 ## Latest Changes
 
+## 0.4.1 (2026-12-12)
+
 ### Features
 
 * 🐍 Add Python 3.14 support.
