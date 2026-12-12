@@ -10,6 +10,7 @@
 
 ### Fixes
 
+* Build PyPI releases from their Git tags and archive the shipped release notes automatically after publishing. PR [#3](https://github.com/ShaharBand/fluxly/pull/3) by [@ShaharBand](https://github.com/ShaharBand).
 * Record merged release notes on pushes to `main` without requiring a `pull_request_target` policy exception. PR [#2](https://github.com/ShaharBand/fluxly/pull/2) by [@ShaharBand](https://github.com/ShaharBand).
 * 🐛 Fix API startup on Python 3.10 and HTTP 422 responses on the minimum supported FastAPI version.
 * 🐛 Keep literal angle brackets and braces intact in logs and workflow summaries.
