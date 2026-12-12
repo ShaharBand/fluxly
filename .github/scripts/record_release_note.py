@@ -2,7 +2,9 @@ import base64
 import json
 import os
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlencode
 
 from check_release_notes import LATEST, NOTES, parse_notes, read_submission
@@ -36,15 +38,19 @@ def add_entry(text: str, category: str, entry: str, pr_link: str) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+def github(resource: str) -> Any:
+    endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/{resource}"
+    return json.loads(
+        subprocess.check_output(["gh", "api", endpoint], encoding="utf-8")
+    )
+
+
 def update_file(
     branch: str, category: str, entry: str, pr_link: str, number: int
 ) -> None:
     endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/{NOTES}"
     for _ in range(3):
-        response = subprocess.check_output(
-            ["gh", "api", f"{endpoint}?{urlencode({'ref': branch})}"], encoding="utf-8"
-        )
-        current = json.loads(response)
+        current = github(f"contents/{NOTES}?{urlencode({'ref': branch})}")
         text = base64.b64decode(current["content"]).decode("utf-8")
         updated = add_entry(text, category, entry, pr_link)
         if updated == text:
@@ -72,11 +78,24 @@ def update_file(
     raise SystemExit(f"{NOTES} changed during the update. Rerun this job.")
 
 
-def main() -> None:
-    event = json.loads(
-        Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8")
+def merged_pull_requests(
+    before: str, after: str, branch: str
+) -> Iterator[dict[str, Any]]:
+    commits = subprocess.check_output(
+        ["git", "rev-list", "--first-parent", "--reverse", f"{before}..{after}", "--"],
+        encoding="utf-8",
     )
-    pr = event["pull_request"]
+    for sha in commits.splitlines():
+        for pr in github(f"commits/{sha}/pulls"):
+            if (
+                pr["merged_at"]
+                and pr["base"]["ref"] == branch
+                and pr["merge_commit_sha"] == sha
+            ):
+                yield pr
+
+
+def record(pr: dict[str, Any]) -> None:
     submission = read_submission(pr["body"] or "")
     if submission is None:
         return  # The release PR already moved the pending notes.
@@ -86,6 +105,15 @@ def main() -> None:
     pr_link = f"[#{number}]({pr['html_url']})"
     entry = f"{note} PR {pr_link} by [@{author['login']}]({author['html_url']})."
     update_file(pr["base"]["ref"], category, entry, pr_link, number)
+
+
+def main() -> None:
+    event = json.loads(
+        Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8")
+    )
+    branch = event["ref"].removeprefix("refs/heads/")
+    for pr in merged_pull_requests(event["before"], event["after"], branch):
+        record(pr)
 
 
 if __name__ == "__main__":

@@ -103,6 +103,47 @@ def test_recording_creates_category_if_needed(recorder) -> None:
     assert parse_notes(text)["Latest Changes"] == {("Fixes", ENTRY)}
 
 
+def test_push_finds_only_prs_merged_into_main_by_that_push(
+    recorder, monkeypatch
+) -> None:
+    def pr(number, sha, *, branch="main", merged=True):
+        return {
+            "number": number,
+            "merge_commit_sha": sha,
+            "base": {"ref": branch},
+            "merged_at": "2026-12-12T11:50:09Z" if merged else None,
+        }
+
+    responses = {
+        "first": [pr(1, "first")],
+        "direct": [],
+        "rebased": [pr(2, "last"), pr(3, "rebased", branch="other")],
+        "last": [pr(2, "last"), pr(4, "last", merged=False)],
+    }
+
+    def check_output(args, *, encoding):
+        assert encoding == "utf-8"
+        if args[0] == "git":
+            assert args == [
+                "git",
+                "rev-list",
+                "--first-parent",
+                "--reverse",
+                "start..last",
+                "--",
+            ]
+            return "\n".join(responses)
+        endpoint = args[-1]
+        assert endpoint.startswith("repos/ShaharBand/fluxly/commits/")
+        assert endpoint.endswith("/pulls")
+        return json.dumps(responses[endpoint.split("/")[-2]])
+
+    monkeypatch.setenv("GITHUB_REPOSITORY", "ShaharBand/fluxly")
+    monkeypatch.setattr(subprocess, "check_output", check_output)
+    prs = list(recorder["merged_pull_requests"]("start", "last", "main"))
+    assert [item["number"] for item in prs] == [1, 2]
+
+
 def test_update_retries_against_the_current_file(recorder, monkeypatch) -> None:
     def file_response(sha: str, text: str) -> str:
         return json.dumps(

@@ -20,7 +20,7 @@
 ### Internal
 
 * ✅ Test clean wheel installs across Python 3.10–3.14 in parallel.
-* 👷 Validate categorized release notes in pull requests and add them to this file automatically after merge.
+* 👷 Validate categorized release notes in pull requests and add them to this file automatically after merge. PR [#1](https://github.com/ShaharBand/fluxly/pull/1) by [@ShaharBand](https://github.com/ShaharBand).
 
 ## 0.3.2 (2026-06-19)
 
