@@ -6,17 +6,20 @@ on:
   pull_request:
     branches: [ "main" ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tests:
     runs-on: ubuntu-latest
-    #concurrency:
-    #  group: tests-${{ github.ref }}-${{ matrix.python-version }}
-    #  cancel-in-progress: true
-
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python: [py310, py311, py312, py313, py314]
+
+    env:
+      CI_PIXI_ENV: ci-${{ matrix.python }}
 
     steps:
       - name: Checkout repository
@@ -27,28 +30,24 @@ jobs:
       - name: Install Pixi
         run: |
           curl -fsSL https://pixi.sh/install.sh | bash
-          echo "$HOME/.pixi/bin" >> $GITHUB_PATH
-
-      - name: Show Pixi version
-        run: pixi --version
+          echo "$HOME/.pixi/bin" >> "$GITHUB_PATH"
 
       - name: Setup Pixi environment
-        run: pixi install --environment dev
-
-      - name: Set PYTHONPATH
-        run: echo "PYTHONPATH=$(pwd)" >> $GITHUB_ENV
+        run: pixi install --environment "$CI_PIXI_ENV"
 
       - name: Lint
-        run: pixi run lint
+        run: pixi run --environment "$CI_PIXI_ENV" lint
 
-      #- name: Type check
-      #  run: pixi run typecheck
+      - name: Run tests and report coverage
+        run: pixi run --environment "$CI_PIXI_ENV" coverage
 
-      - name: Run tests
-        run: pixi run test
+      - name: Smoke-test the wheel
+        run: pixi run --environment "$CI_PIXI_ENV" wheel-smoke
 
-      - name: Coverage
-        run: pixi run coverage
+      - name: Smoke-test minimum FastAPI
+        if: matrix.python == 'py310'
+        run: pixi run --environment "$CI_PIXI_ENV" wheel-smoke --with 'fastapi==0.115.0'
 
-      - name: Show computed version
-        run: pixi run -e build hatch version
+      - name: Render a diagram with the wheel extra
+        if: matrix.python == 'py314'
+        run: pixi run --environment "$CI_PIXI_ENV" wheel-smoke --with 'fluxly[diagrams]' wheel_checks.py::test_rendered_diagram

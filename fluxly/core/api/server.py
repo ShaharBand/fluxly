@@ -12,22 +12,29 @@ from fluxly.core.api.handlers import (
 from fluxly.core.api.models import ApiConfig
 from fluxly.core.api.service import RunnerService
 from fluxly.core.utils.consts import PACKAGE_VERSION
-from fluxly.core.workflow.input import WorkflowInput
+from fluxly.core.workflow.source import Endpoints
 from fluxly.core.workflow.workflow import Workflow
 
 
-def build_app(endpoints: dict[str, tuple[Workflow, type[WorkflowInput]]], config: ApiConfig) -> FastAPI:
+def build_app(endpoints: Endpoints, config: ApiConfig) -> FastAPI:
     app = FastAPI(title="Fluxly API", version=PACKAGE_VERSION, **config.fastapi_kwargs)
     service = RunnerService()
 
     for endpoint_name, (workflow_template, wf_input_cls) in endpoints.items():
-        runner = EndpointRunner(name=endpoint_name, workflow=workflow_template, input_cls=wf_input_cls, service=service)
-        route_summary = f"Submit {endpoint_name} workflow run"
-        route_description = (
-            f"Workflow: {workflow_template.name}\n\n"
-            f"Version: {workflow_template.version or 'N/A'}\n\n"
-            f"Description: {workflow_template.description or ''}"
+        runner = EndpointRunner(
+            name=endpoint_name,
+            workflow=workflow_template,
+            input_cls=wf_input_cls,
+            service=service,
         )
+        route_summary = f"Submit {endpoint_name} workflow run"
+        route_description = ""
+        if isinstance(workflow_template, Workflow):
+            route_description = (
+                f"Workflow: {workflow_template.name}\n\n"
+                f"Version: {workflow_template.version or 'N/A'}\n\n"
+                f"Description: {workflow_template.description or ''}"
+            )
         app.add_api_route(
             f"/{endpoint_name}/run",
             runner.submit,
@@ -40,9 +47,7 @@ def build_app(endpoints: dict[str, tuple[Workflow, type[WorkflowInput]]], config
                 "requestBody": {
                     "required": True,
                     "content": {
-                        "application/json": {
-                            "schema": wf_input_cls.model_json_schema()
-                        }
+                        "application/json": {"schema": wf_input_cls.model_json_schema()}
                     },
                 }
             },
@@ -55,8 +60,12 @@ def build_app(endpoints: dict[str, tuple[Workflow, type[WorkflowInput]]], config
     return app
 
 
-def serve(endpoints: dict[str, tuple[Workflow, type[WorkflowInput]]], config: ApiConfig) -> None:
+def serve(endpoints: Endpoints, config: ApiConfig) -> None:
     app = build_app(endpoints, config)
-    uvicorn.run(app, host=config.host, port=config.port, log_level=config.log_level, **config.uvicorn_kwargs)
-
-
+    uvicorn.run(
+        app,
+        host=config.host,
+        port=config.port,
+        log_level=config.log_level,
+        **config.uvicorn_kwargs,
+    )

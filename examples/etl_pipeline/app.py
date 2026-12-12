@@ -5,7 +5,7 @@ from fluxly import Fluxly
 
 def main() -> None:
     app = Fluxly()
-    app.add_endpoint("etl", build_etl_workflow(), EtlInput)
+    app.add_endpoint("etl", build_etl_workflow, EtlInput)
     app.run()
 
 

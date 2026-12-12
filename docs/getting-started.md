@@ -15,14 +15,7 @@ Install via pip:
     pip install fluxly
     ```
 
-Or clone the repository for development:
-
-!!! code "Clone for development"
-    ```bash
-    git clone https://github.com/ShaharBand/fluxly.git
-    cd fluxly
-    pip install -e .
-    ```
+Create `your_script.py` in your project and add the Python snippets in sections 2–5 in order.
 
 ---
 
@@ -52,16 +45,29 @@ Nodes encapsulate **single units of work**. Each node receives the workflow inpu
 
 !!! code "Node Example"
     ```python
-    from fluxly.node import Node
+    from typing import cast
+
+    from fluxly.node import Node, NodeOutput
+
+    class PreparedMessage(NodeOutput):
+        text: str
+
+    class PrepareNode(Node):
+        def _logic(self) -> None:
+            inputs = cast(MyWorkflowInput, self.workflow_input)
+            self.current_execution.output = PreparedMessage(text=inputs.message.strip())
 
     class PrintNode(Node):
+        source: PrepareNode
+
         @property
         def workflow_input(self) -> MyWorkflowInput:
-            return self._workflow_input
+            return cast(MyWorkflowInput, self._workflow_input)
 
         def _logic(self) -> None:
+            prepared = cast(PreparedMessage, self.source.last_execution.output)
             for i in range(self.workflow_input.repeat):
-                self._logger.info(f"{i+1}: {self.workflow_input.message}")
+                self._logger.info(f"{i+1}: {prepared.text}")
     ```
 
 ---
@@ -77,15 +83,16 @@ Create a workflow, add nodes, and define their dependencies.
     workflow = Workflow(name="demo-workflow")
 
     # Nodes
-    node_a = PrintNode(name="PrintMessage")
+    prepare = PrepareNode(name="PrepareMessage")
+    printer = PrintNode(name="PrintMessage", source=prepare)
 
     # Add nodes
-    workflow.add_node(node_a)
-
-    # Optionally, add edges if multiple nodes exist
-    # workflow.add_edge(node_a, node_b)
-    # workflow.add_edge_if_source_completed(node_a, node_b)  # run node_b only if node_a completed
+    workflow.add_node(prepare)
+    workflow.add_node(printer)
+    workflow.add_edge(prepare, printer)
     ```
+
+The edge runs `PrepareMessage` first. `PrintMessage` reads its typed result from `source.last_execution.output`.
 
 ---
 
@@ -98,9 +105,10 @@ Your `WorkflowInput` is the single source of truth for both **CLI flags** and **
     ```python
     from fluxly import Fluxly
 
-    app = Fluxly()
-    app.add_endpoint("run-demo", workflow, MyWorkflowInput)
-    app.run()  # auto: CLI if args present, otherwise API server
+    if __name__ == "__main__":
+        app = Fluxly()
+        app.add_endpoint("run-demo", workflow, MyWorkflowInput)
+        app.run()  # auto: CLI if args present, otherwise API server
     ```
 
 Run from the terminal (CLI example):
@@ -110,18 +118,13 @@ Run from the terminal (CLI example):
     python your_script.py run-demo --message "Hi there!" --repeat 5
     ```
 
-Trigger via **HTTP POST request**:
+The CLI prints five numbered `Hi there!` lines.
 
-!!! code "Run via API"
-    ```python
-    import requests
+To trigger the same workflow via **HTTP**, run `python your_script.py` without arguments and open the [API docs](http://127.0.0.1:8000/docs).
 
-    url = "http://localhost:8000/run-demo/run"
-    payload = {"message": "Hello!"}
-
-    response = requests.post(url, json=payload)
-    print(response.status_code, response.json())
-    ```
+1. Send `{"message": "Hello!", "repeat": 5}` to `POST /run-demo/run`.
+2. The response is **202 Accepted**, not the workflow result. Copy its `run_id` and call `GET /runs/{run_id}` until the status is `COMPLETED`.
+3. In `executions[-1].output.node_to_executions.PrepareMessage[-1].output`, look for `{"text": "Hello!"}`. Sending `{"repeat": 0}` instead returns HTTP 422 without starting a run.
 
 Trigger via **environment variables** (with `FLUXLY_` prefix to avoid collisions):
 
@@ -212,22 +215,13 @@ Extend nodes with **hooks** for logging, metrics, cleanup, or notifications. Hoo
 ---
 
 ## 7. Enable Auto-Generated Documentation
- 
- Fluxly can automatically generate **Markdown documentation** and **DAG diagrams**.  
+
+Fluxly can automatically generate **Markdown documentation** and **DAG diagrams**. Markdown works with the base installation. To render images, run `pip install "fluxly[diagrams]"` and install [Graphviz](https://graphviz.org/download/) (`dot` must be on your `PATH`).
+
 You can configure this either:
 
-- **Programmatically**: set defaults in `workflow.inputs`.
+- **Programmatically**: set defaults on your `WorkflowInput` subclass.
 - **At runtime**: provide flags, API payloads, or environment variables; all map to `WorkflowInput` fields.
-
-!!! code "Programmatic defaults (set once)"
-    ```python
-    # Set default documentation behavior on the workflow template
-    workflow.inputs = MyWorkflowInput(
-        auto_generate_md=True,
-        md_file_path="workflow_doc.md",
-        diagram_file_path="workflow_diagram.png",
-    )
-    ```
 
 Run from the terminal (CLI example):
 
@@ -267,7 +261,7 @@ Trigger via **environment variables** (with `FLUXLY_` prefix):
     ```
 
 !!! note
-    At the end of execution, Fluxly outputs a **readable summary** and a **diagram** of the workflow.  
+    At the end of execution, Fluxly outputs a **readable summary** and, when diagram support is installed, a **diagram** of the workflow.\
     This is useful for **reviews, knowledge sharing, and onboarding new developers**.
 
 ---

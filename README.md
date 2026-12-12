@@ -16,7 +16,7 @@ Fluxly — Lightweight framework for portable, self-contained DAG workflows, dec
 
 ## 🚀 Introduction
 
-**Fluxly** is a lightweight framework for building and running **directed acyclic graph (DAG)-based workflows**.  
+**Fluxly** is a lightweight framework for building and running **directed acyclic graph (DAG)-based workflows**.
 
 The entire workflow acts as a **self-contained execution endpoint**:
 
@@ -24,7 +24,7 @@ The entire workflow acts as a **self-contained execution endpoint**:
 - Package them in containers for portability.
 - Integrate seamlessly with higher-level orchestrators (Argo, Airflow, Prefect, CI/CD) without extra glue code.
 
-With **Fluxly**, pipelines are **highly structured**, enabling safer execution, easier debugging, and better modularity.  
+With **Fluxly**, pipelines are **highly structured**, enabling safer execution, easier debugging, and better modularity.\
 Workflows can run standalone or as part of a larger system, making **Fluxly** both lightweight and flexible.
 
 ## ❓ Why Fluxly (the problem it solves)
@@ -63,6 +63,8 @@ The package automatically exposes a CLI command and API endpoints for each regis
 Comprehensive documentation for Fluxly is available online:
 
 - **View the docs:** [GitHub Pages](https://shaharband.github.io/fluxly/)
+- **Get started:** [Build your first workflow](docs/getting-started.md)
+- **See what changed:** [Release notes](release-notes.md)
 
 ---
 
@@ -85,7 +87,7 @@ Comprehensive documentation for Fluxly is available online:
 - [**FastAPI**](https://github.com/tiangolo/fastapi): Modern, high-performance web framework for building APIs.  
 - [**Uvicorn**](https://www.uvicorn.org/): Lightning-fast ASGI server for running FastAPI apps. 
 - [**Loguru**](https://github.com/Delgan/loguru): Simple, efficient logging for Python.
-- [**Diagrams**](https://github.com/mingrammer/diagrams): Auto-generate DAG diagrams as code.
+- [**Diagrams**](https://github.com/mingrammer/diagrams): Optionally generate DAG diagrams as code.
 - [**Pixi**](https://github.com/prefix-dev/pixi): Cross-platform package and environment management.
 - [**Ruff**](https://github.com/charliermarsh/ruff): Lightning-fast linting.
 - [**Mypy**](https://github.com/python/mypy): Static type checking for Python, enforcing type safety and correctness.
