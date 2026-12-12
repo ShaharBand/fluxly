@@ -5,8 +5,6 @@
 3. Use the existing [deploy workflow](.github/workflows/deploy.yml) with target `pypi` and the intended version bump. Confirm the Git tag, GitHub release, and PyPI wheel all refer to the same version. Use the matching version section from `release-notes.md` for the GitHub release description.
 4. Repeat the smoke test against the exact published version on PyPI. In a separate project, follow [Getting Started](docs/getting-started.md) from `pip install fluxly` through the CLI and HTTP runs.
 
-If publishing fails after the tag was pushed, start a new deploy run with `target: pypi` and set `retry_tag` to that tag. It builds the original commit without bumping the version or moving the tag.
-
 For other PRs, fill in `Category:` and `Note:` in the PR description. CI checks the format and adds the note to **Latest Changes** after merge. The workflow token needs permission to update `release-notes.md` on `main`; branch rules can block that write.
 
 ## Adoption pilot
