@@ -4,9 +4,8 @@ on:
   pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, edited]
-  pull_request_target:
+  push:
     branches: [main]
-    types: [closed]
 
 permissions:
   contents: read
@@ -35,15 +34,16 @@ jobs:
 
   record-release-note:
     name: Record release note
-    if: github.event_name == 'pull_request_target' && github.event.pull_request.merged
+    if: github.event_name == 'push' && !github.event.created && !github.event.deleted
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: read
     steps:
-      - name: Checkout trusted main branch
+      - name: Checkout pushed revision
         uses: actions/checkout@v6
         with:
-          ref: main
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Install Pixi
@@ -51,7 +51,7 @@ jobs:
           curl -fsSL https://pixi.sh/install.sh | bash
           echo "$HOME/.pixi/bin" >> "$GITHUB_PATH"
 
-      - name: Append the merged pull request's release note
+      - name: Record release notes from merged pull requests
         env:
           GH_TOKEN: ${{ github.token }}
         run: pixi exec --spec 'python=3.14' python .github/scripts/record_release_note.py
