@@ -81,6 +81,17 @@ class WorkflowGraphTest(unittest.TestCase):
         completed.add(self.node_a)
         self.assertTrue(self.graph.can_node_run(self.node_b, completed))
 
+    def test_completed_node_cannot_run_again(self) -> None:
+        completed = {self.node_a}
+        self.assertIs(self.graph.can_node_run(self.node_a, completed), False)
+
+    def test_node_equality_follows_name(self) -> None:
+        self.assertIs(self.node_a == self.node_b, False)
+        self.assertIs(self.node_a == self.node_a, True)
+        same_name = DummyNode(name="test-A")
+        self.assertIs(self.node_a == same_name, True)
+        self.assertIs(self.node_a == "test-A", False)
+
 
 if __name__ == "__main__":
     unittest.main()

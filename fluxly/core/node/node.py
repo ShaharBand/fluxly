@@ -15,6 +15,8 @@ from fluxly.core.workflow.input import WorkflowInput
 from fluxly.core.workflow.metadata import WorkflowMetadata
 from fluxly.services import LoggerConfig, LoggerService
 
+_attempt_bindings = threading.local()
+
 
 class Node(ABC, BaseModel):
     name: Annotated[str, Field(..., max_length=30, min_length=3, description="The name of the node.")]
@@ -27,7 +29,7 @@ class Node(ABC, BaseModel):
     _executions: list[NodeExecution] = PrivateAttr(default_factory=list)
     _workflow_input: WorkflowInput | None = PrivateAttr(default=None)
     _workflow_metadata: WorkflowMetadata | None = PrivateAttr(default=None)
-    _logger: LoggerService = LoggerService(config=LoggerConfig())
+    _logger: LoggerService = PrivateAttr(default_factory=lambda: LoggerService(config=LoggerConfig()))
 
     @property
     def id(self) -> str:
@@ -55,7 +57,31 @@ class Node(ABC, BaseModel):
 
     @property
     def current_execution(self) -> NodeExecution:
+        bound = self._bound_attempt()
+        if bound is not None:
+            return bound
         return self._executions[-1]
+
+    def _bound_attempt(self) -> NodeExecution | None:
+        bindings: dict[int, NodeExecution] | None = getattr(_attempt_bindings, "by_node", None)
+        if not bindings:
+            return None
+        execution = bindings.get(id(self))
+        if isinstance(execution, NodeExecution):
+            return execution
+        return None
+
+    def _bind_attempt(self, execution: NodeExecution) -> None:
+        bindings: dict[int, NodeExecution] | None = getattr(_attempt_bindings, "by_node", None)
+        if bindings is None:
+            bindings = {}
+            _attempt_bindings.by_node = bindings
+        bindings[id(self)] = execution
+
+    def _unbind_attempt(self) -> None:
+        bindings: dict[int, NodeExecution] | None = getattr(_attempt_bindings, "by_node", None)
+        if bindings is not None:
+            bindings.pop(id(self), None)
 
     @property
     def last_execution(self) -> NodeExecution:
@@ -94,12 +120,16 @@ class Node(ABC, BaseModel):
 
     def _run_with_timeout(self) -> None:
         result: list[Exception | None] = [None]
+        execution = self.current_execution
 
         def runner() -> None:
+            self._bind_attempt(execution)
             try:
                 self._logic()
             except Exception as e:
                 result[0] = e
+            finally:
+                self._unbind_attempt()
 
         thread = threading.Thread(target=runner, daemon=True)
         thread.start()
@@ -166,6 +196,4 @@ class Node(ABC, BaseModel):
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Node):
             return NotImplemented
-
-        if other is self:
-            return True
+        return self.name == other.name

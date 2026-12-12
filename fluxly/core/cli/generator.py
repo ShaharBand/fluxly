@@ -1,4 +1,3 @@
-import copy
 from typing import Any
 
 import click
@@ -7,7 +6,7 @@ from pydantic import ValidationError
 from fluxly.core.utils.consts import ENV_PREFIX
 from fluxly.core.workflow.input import WorkflowInput
 from fluxly.core.workflow.models import EndpointType
-from fluxly.core.workflow.workflow import Workflow
+from fluxly.core.workflow.source import Endpoints, WorkflowSource, create_workflow
 
 
 def _json_type_to_click_type(json_type: str) -> Any:
@@ -125,17 +124,18 @@ def _create_inputs(workflow_input_cls: type[WorkflowInput], values: dict[str, An
         raise click.ClickException(f"Input validation failed:\n{e}")
 
 
-def _clone_workflow(template: Workflow) -> Workflow:
-    return copy.deepcopy(template)
-
-
-def build_click_command_for_workflow(command_name: str, workflow_template: Workflow, workflow_input_cls: type[WorkflowInput]) -> click.Command:
+def build_click_command_for_workflow(
+    command_name: str, workflow_template: WorkflowSource, workflow_input_cls: type[WorkflowInput]
+) -> click.Command:
     params = _build_click_params(workflow_input_cls)
 
     def _callback(**kwargs: Any) -> None:
         normalized = _normalize_array_options(kwargs, workflow_input_cls)
         inputs = _create_inputs(workflow_input_cls, normalized)
-        wf = _clone_workflow(workflow_template)
+        try:
+            wf = create_workflow(workflow_template)
+        except Exception as error:
+            raise click.ClickException(f"Could not create workflow: {error}") from error
         wf.inputs = inputs
         wf.assign_trigger(endpoint_type=EndpointType.CLI, endpoint_name=command_name)
         wf.init_by_cli()
@@ -144,7 +144,7 @@ def build_click_command_for_workflow(command_name: str, workflow_template: Workf
 
 
 
-def build_click_group_with_commands(commands: dict[str, tuple[Workflow, type[WorkflowInput]]]) -> click.Group:
+def build_click_group_with_commands(commands: Endpoints) -> click.Group:
     group = click.Group(help="Fluxly Framework Runner")
     for command_name, (workflow_template, wf_input_cls) in commands.items():
         group.add_command(build_click_command_for_workflow(command_name, workflow_template, wf_input_cls), name=command_name)

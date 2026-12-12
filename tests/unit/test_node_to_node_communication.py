@@ -68,6 +68,42 @@ class Node2NodeCommunicationTest(unittest.TestCase):
         consumer.producer_node.last_execution.output.value = "mutated"
         self.assertEqual(producer.last_execution.output.value, "mutated")
 
+    def test_clone_rebinds_source_completed_edge_and_node_field(self) -> None:
+        producer = Producer(name="producer", produced_value="cloned")
+        consumer = Consumer(name="consumer", producer_node=producer)
+        wf = self._wf([producer, consumer])
+        wf.add_edge_if_source_completed(producer, consumer)
+
+        cloned = wf.clone()
+        nodes = {node.name: node for node in cloned.get_nodes()}
+        cloned_producer = nodes["producer"]
+        cloned_consumer = nodes["consumer"]
+        assert isinstance(cloned_producer, Producer)
+        assert isinstance(cloned_consumer, Consumer)
+        self.assertIs(cloned_consumer.producer_node, cloned_producer)
+
+        cloned.execute()
+        self.assertEqual(cloned_consumer.last_execution.output.seen, "cloned")
+        self.assertEqual(producer.attempt, 0)
+
+    def test_clone_rebinds_condition_lambda(self) -> None:
+        producer = Producer(name="producer", produced_value="from-lambda")
+        consumer = Consumer(name="consumer", producer_node=producer)
+        wf = self._wf([producer, consumer])
+        wf.add_conditional_edge(
+            producer,
+            consumer,
+            condition=lambda: producer.last_execution.status == StatusCodes.COMPLETED,
+        )
+
+        cloned = wf.clone()
+        cloned.execute()
+        nodes = {node.name: node for node in cloned.get_nodes()}
+        cloned_consumer = nodes["consumer"]
+        assert isinstance(cloned_consumer, Consumer)
+        self.assertEqual(cloned_consumer.last_execution.output.seen, "from-lambda")
+        self.assertEqual(producer.attempt, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

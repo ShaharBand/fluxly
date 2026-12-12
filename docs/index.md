@@ -169,6 +169,8 @@ Trigger via **HTTP POST request**:
     print(response.status_code, response.json())
     ```
 
+A `202 Accepted` response gives you a `run_id`, not the workflow output. Use `GET /runs/{run_id}` to check its status and retrieve the finished execution.
+
 Trigger via **environment variables** (with `FLUXLY_` prefix):
 
 !!! code "Run via Environment Variables"
@@ -199,5 +201,5 @@ Fluxly auto-generates a CLI menu and API routes per registered workflow.
 
 ## Where to go next
 
-- Getting started: project layout, environment, and running the included demo — [Getting started](getting-started.md)  
+- Getting started: install Fluxly and write your first workflow — [Getting started](getting-started.md)
 - Core concepts: workflows, nodes, execution groups, orchestration controls, and node-to-node communication — [Core concepts](concepts.md)  

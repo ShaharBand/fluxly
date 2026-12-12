@@ -99,7 +99,7 @@ class WorkflowGraph(BaseModel):
             raise ValueError(f"Edge '{source_node.name}' → '{dest_node.name}' already exists.")
 
     def can_node_run(self, node: Node, completed: set[Node]) -> bool:
-        if node.name in completed:
+        if node in completed:
             return False
 
         parents = self.get_parents(node)

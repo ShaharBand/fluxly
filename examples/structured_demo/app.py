@@ -4,14 +4,10 @@ from fluxly import Fluxly
 
 
 def main() -> None:
-    wf = build_demo_workflow()
     cli = Fluxly()
-    cli.add_endpoint("structured-demo", wf, DemoWorkflowInput)
+    cli.add_endpoint("structured-demo", build_demo_workflow, DemoWorkflowInput)
     cli.run()
 
 
 if __name__ == "__main__":
     main()
-
-
-

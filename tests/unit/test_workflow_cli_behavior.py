@@ -41,6 +41,26 @@ class FluxlyCliTest(unittest.TestCase):
             cli.run_cli()
         self.assertEqual(ctx.exception.code, 0)
 
+    def test_cli_builds_a_new_workflow_for_each_command(self) -> None:
+        built: list[Workflow] = []
+
+        def build() -> Workflow:
+            workflow = Workflow(name="factory-cli")
+            workflow.add_node(OkNode(name="ok-node"))
+            built.append(workflow)
+            return workflow
+
+        cli = Fluxly()
+        cli.add_command("ok", build, WorkflowInput)
+        sys.argv = ["prog", "ok"]
+        for _ in range(2):
+            with self.assertRaises(SystemExit) as ctx:
+                cli.run_cli()
+            self.assertEqual(ctx.exception.code, 0)
+
+        self.assertEqual(len({workflow.id for workflow in built}), 2)
+        self.assertEqual([workflow.attempt for workflow in built], [1, 1])
+
 
     def test_cli_failure_exit_code_custom(self) -> None:
         cli = _build_cli("fail", FailNode(name="fail-node"))

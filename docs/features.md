@@ -181,8 +181,8 @@ Add cross-cutting behavior **without touching business logic**. Hooks exist at *
 
 ## Auto-Generated Documentation and Diagrams
 
-Fluxly can generate **Markdown documentation** and **DAG diagrams** automatically.  
-Helps teams **review workflow structures** and share knowledge.
+Fluxly can generate **Markdown documentation** and **DAG diagrams** automatically.\
+This helps teams **review workflow structures** and share knowledge. Workflow images require the [optional diagrams installation](getting-started.md#7-enable-auto-generated-documentation).
 
 !!! note "Simple workflow"
     ![Simple workflow](imgs/simple_workflow.png)
