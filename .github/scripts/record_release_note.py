@@ -2,7 +2,7 @@ import base64
 import json
 import os
 import subprocess
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -45,21 +45,19 @@ def github(resource: str) -> Any:
     )
 
 
-def update_file(
-    branch: str, category: str, entry: str, pr_link: str, number: int
-) -> None:
+def update_file(branch: str, message: str, edit: Callable[[str], str]) -> None:
     endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/contents/{NOTES}"
     for _ in range(3):
         current = github(f"contents/{NOTES}?{urlencode({'ref': branch})}")
         text = base64.b64decode(current["content"]).decode("utf-8")
-        updated = add_entry(text, category, entry, pr_link)
+        updated = edit(text)
         if updated == text:
             return
 
         payload = {
             "branch": branch,
             "sha": current["sha"],
-            "message": f"📝 Record release note for #{number}",
+            "message": message,
             "content": base64.b64encode(updated.encode("utf-8")).decode("ascii"),
         }
         try:
@@ -104,7 +102,11 @@ def record(pr: dict[str, Any]) -> None:
     author = pr["user"]
     pr_link = f"[#{number}]({pr['html_url']})"
     entry = f"{note} PR {pr_link} by [@{author['login']}]({author['html_url']})."
-    update_file(pr["base"]["ref"], category, entry, pr_link, number)
+    update_file(
+        pr["base"]["ref"],
+        f"📝 Record release note for #{number}",
+        lambda text: add_entry(text, category, entry, pr_link),
+    )
 
 
 def main() -> None:
